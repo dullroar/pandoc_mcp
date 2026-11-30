@@ -47,5 +47,6 @@ htmlcov/
 .env.local
 
 # LLMs
-.claude/
+.claude/*
+!.claude/skills/
 __pycache__/
