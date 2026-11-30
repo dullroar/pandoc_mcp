@@ -10,7 +10,7 @@ An MCP-facing conversion boundary around Pandoc, via pypandoc.
   examples in tracked files. Use placeholders and aggregate evidence. Keep runtime output outside
   the repository.
 - Write in Simplified Technical English. Use short sentences, active voice and consistent terms.
-- Do not push, publish, force-push or add a remote without authorization.
+- Do not push, publish, force-push or add a remote without authorization. When the user says "PR it" or runs `/prit`, that is authorization to push the current branch, open a PR, merge it and delete the merged branch (see `docs/prit.md`). It does not cover other branches, force-push or a new remote.
 - Do not weaken the controls. You may run the local checks at any time. CI runs them in all cases.
   Do not change or disable the controls, the pin (`scripts/controls-requirements.txt`),
   `controls.toml` or the workflows to make an unrelated task pass. The driver checks the gate and

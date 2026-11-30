@@ -7,3 +7,4 @@ This folder holds design notes, references and guides. Add an entry when you add
 | [Architecture premises](./design/README.md) | Read when you change the design, boundaries or dependencies, or simplify a deliberate seam. |
 | [Controls adoption](./controls-adoption.md) | Read when you change the pinned controls library, the `check_context.py` shim or the controls CI job. |
 | [ralph-looper](https://github.com/dullroar/ralph-looper) | Read when you run a plan through the Ralph loop. |
+| [prit.md](./prit.md) | The `/prit` skill: commit check, push, PR, merge and cleanup in five scripts. |
