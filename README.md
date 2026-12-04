@@ -45,17 +45,17 @@ This becomes a Lego brick: convert → lint → summarize → diff → package �
 
 ## Bulk Operations
 
-`pandoc_convert` accepts a **glob pattern** for `source` (when `source_is_file=True`). Set `output_file` to a **directory path** (e.g. `”html/”`) — the tool expands the glob, converts every match, and writes each result using the appropriate extension for the target format.
+`pandoc_convert` accepts a **glob pattern** for `source` (when `source_is_file=True`). Set `output_file` to a **directory path** (e.g. `"html/"`) — the tool expands the glob, converts every match, and writes each result using the appropriate extension for the target format.
 
 ```python
 # Convert every Markdown file to standalone HTML — one call, no loop
-pandoc_convert(“docs/*.md”, to=”html5”, output_file=”html/”, extra_args=[“--standalone”])
+pandoc_convert("docs/*.md", to="html5", output_file="html/", extra_args=["--standalone"])
 
 # Convert every HTML file to GitHub-Flavored Markdown — one call, no loop
-pandoc_convert(“site/*.html”, to=”gfm”, output_file=”markdown/”, extra_args=[“--wrap=none”])
+pandoc_convert("site/*.html", to="gfm", output_file="markdown/", extra_args=["--wrap=none"])
 
 # Convert every RST file to Word — one call, no loop
-pandoc_convert(“reports/*.rst”, to=”docx”, output_file=”word/”)
+pandoc_convert("reports/*.rst", to="docx", output_file="word/")
 ```
 
 The output directory is created automatically if it does not exist. The output file extension is inferred from the `to` format (e.g. `gfm` → `.md`, `docx` → `.docx`, `html5` → `.html`).
@@ -160,16 +160,19 @@ Restart Claude Desktop after editing the config. You should see a hammer icon in
 
 ### Claude Code
 
-Register the server with the Claude Code CLI:
+Register the server with the interpreter from its virtual environment. Use
+absolute paths so the command works from outside the server checkout.
+
+On Linux or macOS:
 
 ```bash
-claude mcp add pandoc -- python C:\path\to\pandoc_mcp\server.py
+claude mcp add pandoc -- "/path/to/pandoc_mcp/.venv/bin/python" "/path/to/pandoc_mcp/server.py"
 ```
 
-Or with a virtual environment:
+On Windows, run this in PowerShell:
 
-```bash
-claude mcp add pandoc -- C:\path\to\pandoc_mcp\.venv\Scripts\python.exe C:\path\to\pandoc_mcp\server.py
+```powershell
+claude mcp add pandoc -- "C:\path\to\pandoc_mcp\.venv\Scripts\python.exe" "C:\path\to\pandoc_mcp\server.py"
 ```
 
 Verify it registered:
