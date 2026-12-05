@@ -67,11 +67,11 @@ _FORMAT_EXT = {
 }
 
 
-def _expand(pattern: str) -> list[str]:
-    """Expand a glob pattern; return [pattern] if no wildcards."""
-    if any(c in pattern for c in ("*", "?", "[")):
-        return sorted(_glob.glob(pattern, recursive=True))
-    return [pattern]
+def _glob_matches(source: str) -> list[str] | None:
+    """Return glob matches, or None for an exact file path."""
+    if any(c in source for c in ("*", "?", "[")) and not Path(source).is_file():
+        return sorted(_glob.glob(source, recursive=True))
+    return None
 
 
 @mcp.tool()
@@ -142,10 +142,12 @@ def pandoc_convert(
     """
     args = extra_args or []
 
-    # Bulk: glob expansion when source is a file pattern
+    # Use the bulk output contract even if the glob matches just one file.
     if source_is_file:
-        files = _expand(source)
-        if len(files) > 1:
+        files = _glob_matches(source)
+        if files is not None:
+            if not files:
+                return "Error: No files match the source glob."
             if not output_file:
                 return "Error: output_file (directory path) is required for bulk pandoc_convert"
             out_dir = Path(output_file)

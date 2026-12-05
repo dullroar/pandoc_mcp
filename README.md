@@ -58,7 +58,7 @@ pandoc_convert("site/*.html", to="gfm", output_file="markdown/", extra_args=["--
 pandoc_convert("reports/*.rst", to="docx", output_file="word/")
 ```
 
-The output directory is created automatically if it does not exist. The output file extension is inferred from the `to` format (e.g. `gfm` → `.md`, `docx` → `.docx`, `html5` → `.html`).
+A glob uses the output directory even if only one file matches. If nothing matches, the tool reports an error. The output directory is created automatically if it does not exist. The output file extension is inferred from the `to` format (e.g. `gfm` → `.md`, `docx` → `.docx`, `html5` → `.html`).
 
 ---
 

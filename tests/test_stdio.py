@@ -72,3 +72,28 @@ class StdioTest(unittest.TestCase):
                             output.read_text(encoding="utf-8").strip(),
                             "<p>A <em>local</em> fixture.</p>",
                         )
+
+                        destination = Path(directory) / "batch"
+                        request = {
+                            "source": str(Path(directory) / "*.md"),
+                            "to": "html5",
+                            "output_file": str(destination),
+                        }
+                        one = self.tool_text(await session.call_tool("pandoc_convert", request))
+                        self.assertEqual(one, "[example.md] → Written to example.html")
+                        self.assertEqual((destination / "example.html").read_text(encoding="utf-8"),
+                                         output.read_text(encoding="utf-8"))
+
+                        (Path(directory) / "second.md").write_text("Second fixture.\n", encoding="utf-8")
+                        many = self.tool_text(await session.call_tool("pandoc_convert", request))
+                        self.assertEqual(many.splitlines(), [
+                            "[example.md] → Written to example.html",
+                            "[second.md] → Written to second.html",
+                        ])
+                        self.assertEqual((destination / "second.html").read_text(encoding="utf-8").strip(),
+                                         "<p>Second fixture.</p>")
+
+                        empty = self.tool_text(await session.call_tool("pandoc_convert", {
+                            **request, "source": str(Path(directory) / "missing-*.md"),
+                        }))
+                        self.assertEqual(empty, "Error: No files match the source glob.")
