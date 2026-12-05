@@ -97,3 +97,30 @@ class StdioTest(unittest.TestCase):
                             **request, "source": str(Path(directory) / "missing-*.md"),
                         }))
                         self.assertEqual(empty, "Error: No files match the source glob.")
+
+                        await self.check_bracketed_paths(session, Path(directory))
+
+    async def check_bracketed_paths(self, session, directory):
+        literal = directory / "part[12].md"
+        literal.write_text("Literal.\n", encoding="utf-8")
+        request = {"source": str(literal), "to": "html5"}
+        result = await session.call_tool("pandoc_convert", request)
+        self.assertEqual(self.tool_text(result).strip(), "<p>Literal.</p>")
+
+        destination = directory / "parts"
+        request["output_file"] = str(destination)
+        for count in (1, 2):
+            (directory / f"part{count}.md").write_text(f"Part {count}.\n", encoding="utf-8")
+            result = await session.call_tool("pandoc_convert", request)
+            self.assertEqual(self.tool_text(result).splitlines(), [
+                f"[part{i}.md] → Written to part{i}.html" for i in range(1, count + 1)
+            ])
+            self.assertEqual((destination / f"part{count}.html").read_text(encoding="utf-8").strip(),
+                             f"<p>Part {count}.</p>")
+
+        # A broader glob also selects the literal file. Convert its own contents.
+        request["source"] = str(directory / "part*.md")
+        result = await session.call_tool("pandoc_convert", request)
+        self.assertIn("[part[12].md] → Written to part[12].html", self.tool_text(result).splitlines())
+        self.assertEqual((destination / "part[12].html").read_text(encoding="utf-8").strip(),
+                         "<p>Literal.</p>")

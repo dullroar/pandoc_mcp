@@ -69,9 +69,12 @@ _FORMAT_EXT = {
 
 def _glob_matches(source: str) -> list[str] | None:
     """Return glob matches, or None for an exact file path."""
-    if any(c in source for c in ("*", "?", "[")) and not Path(source).is_file():
-        return sorted(_glob.glob(source, recursive=True))
-    return None
+    if not _glob.has_magic(source):
+        return None
+    matches = sorted(_glob.glob(source, recursive=True))
+    if (not matches or matches == [source]) and Path(source).is_file():
+        return None
+    return matches
 
 
 @mcp.tool()
@@ -157,7 +160,8 @@ def pandoc_convert(
             for f in files:
                 out = str(out_dir / f"{Path(f).stem}.{out_ext}")
                 try:
-                    pypandoc.convert_file(f, to, format=source_format, outputfile=out, extra_args=args)
+                    # pypandoc also expands globs. Pass this match as a literal path.
+                    pypandoc.convert_file(_glob.escape(f), to, format=source_format, outputfile=out, extra_args=args)
                     results.append(f"[{Path(f).name}] → Written to {Path(out).name}")
                 except Exception as e:
                     results.append(f"[{Path(f).name}] → Error: {e}")
@@ -167,7 +171,7 @@ def pandoc_convert(
     out = output_file or None
     try:
         if source_is_file:
-            result = pypandoc.convert_file(source, to, format=source_format, outputfile=out, extra_args=args)
+            result = pypandoc.convert_file(_glob.escape(source), to, format=source_format, outputfile=out, extra_args=args)
         else:
             if not source_format:
                 return "Error: source_format is required when source_is_file=False."
