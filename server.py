@@ -67,11 +67,14 @@ _FORMAT_EXT = {
 }
 
 
-def _expand(pattern: str) -> list[str]:
-    """Expand a glob pattern; return [pattern] if no wildcards."""
-    if any(c in pattern for c in ("*", "?", "[")):
-        return sorted(_glob.glob(pattern, recursive=True))
-    return [pattern]
+def _glob_matches(source: str) -> list[str] | None:
+    """Return glob matches, or None for an exact file path."""
+    if not _glob.has_magic(source):
+        return None
+    matches = sorted(_glob.glob(source, recursive=True))
+    if (not matches or matches == [source]) and Path(source).is_file():
+        return None
+    return matches
 
 
 @mcp.tool()
@@ -142,10 +145,12 @@ def pandoc_convert(
     """
     args = extra_args or []
 
-    # Bulk: glob expansion when source is a file pattern
+    # Use the bulk output contract even if the glob matches just one file.
     if source_is_file:
-        files = _expand(source)
-        if len(files) > 1:
+        files = _glob_matches(source)
+        if files is not None:
+            if not files:
+                return "Error: No files match the source glob."
             if not output_file:
                 return "Error: output_file (directory path) is required for bulk pandoc_convert"
             out_dir = Path(output_file)
@@ -155,7 +160,8 @@ def pandoc_convert(
             for f in files:
                 out = str(out_dir / f"{Path(f).stem}.{out_ext}")
                 try:
-                    pypandoc.convert_file(f, to, format=source_format, outputfile=out, extra_args=args)
+                    # pypandoc also expands globs. Pass this match as a literal path.
+                    pypandoc.convert_file(_glob.escape(f), to, format=source_format, outputfile=out, extra_args=args)
                     results.append(f"[{Path(f).name}] → Written to {Path(out).name}")
                 except Exception as e:
                     results.append(f"[{Path(f).name}] → Error: {e}")
@@ -165,7 +171,7 @@ def pandoc_convert(
     out = output_file or None
     try:
         if source_is_file:
-            result = pypandoc.convert_file(source, to, format=source_format, outputfile=out, extra_args=args)
+            result = pypandoc.convert_file(_glob.escape(source), to, format=source_format, outputfile=out, extra_args=args)
         else:
             if not source_format:
                 return "Error: source_format is required when source_is_file=False."
