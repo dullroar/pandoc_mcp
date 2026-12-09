@@ -13,7 +13,7 @@ requirements: [R1]
 gate: python3 plans/adopt-plan-preflight/tools/child.py check-integrate && python3 scripts/check_context.py
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "Added the --all step to the check job of context.yml (no new action, no checkout change). Wrote docs/plan-preflight.md and linked it in docs/README.md. build_indexes.py changed no file. Gate passes."
 ---
 
 # Run the checker in CI
