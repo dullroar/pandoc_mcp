@@ -275,6 +275,10 @@ ralph-looper --repo . --plan ralphify --agent codex
 
 ---
 
+## Acknowledgement
+
+Some ideas here were taken from [Ponytail](https://github.com/DietrichGebert/ponytail) with great gratitude.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

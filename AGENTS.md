@@ -21,6 +21,12 @@ An MCP-facing conversion boundary around Pandoc, via pypandoc.
   `docs/design/`, then the named plan, domain documentation and references, `memory/`,
   implementation and tests, and historical notes.
 
+<!-- BEGIN SHARED IMPLEMENTATION RULE -->
+## Implementation rule
+
+Before planning or changing code, confirm the need and trace the callers and data. Choose a solution in this order: existing repository code, standard library or platform features, installed dependencies, then a small complete implementation. Justify each new dependency, abstraction or option with a current requirement. Remove obsolete code when the contract permits it. Preserve security, accessibility, validation, error handling, correctness and effective tests.
+<!-- END SHARED IMPLEMENTATION RULE -->
+
 ## Load context in this order
 
 1. Read this file.
@@ -67,3 +73,10 @@ to routed files. Edit the generated sections through the script.
 
 Run the smallest check that proves the change. For a context change, run
 `python3 scripts/check_context.py`.
+
+## Test maintenance
+
+- Load shared immutable metadata once per run or isolated worker. Refresh it when its input changes. Keep mutable files, environments and output paths local to each test.
+- Before adding an assertion, find its existing owner. When you retire an assertion, map its invariant to a retained assertion and update links from every affected requirement and gate. Preserve negative cases and assertion strength.
+- Keep one real MCP stdio session and real Pandoc conversions. Preserve inline, exact file, wildcard, literal bracket, destination and output-content checks. Do not reuse conversion results across changed inputs or outputs.
+- Run `bash scripts/test_docker.sh` for the full local test gate. It snapshots current contents of Git-indexed files, so stage new files before the run. Record the exact commit and any staged or unstaged changes that define the candidate. Report skips and their reasons. A skipped required check is not a pass.
