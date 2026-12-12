@@ -18,9 +18,7 @@ An instrumented outside-sandbox native discovery run on each revision reported 3
 
 ## Workflow and hosted checks
 
-The workflow remains unchanged: pull requests and pushes to `main` run `check` and `controls`; pull requests include range secret scans. Checkout action pins, permissions, conditions, Docker snapshot and no-network runtime remain unchanged. The workflow has no matrix, tag, dispatch, schedule, release, artifact or deployment stage. Branch rules require both checks and an up-to-date branch. Baseline hosted results and timing are recorded separately in [baseline](baseline.md). Local timing does not predict hosted timing.
-
-PENDING hosted candidate evidence.
+Pull requests and pushes to `main` continue to run `check` and `controls`. Pull requests include range secret scans. Checkout action pins, permissions, conditions, Docker snapshot and no-network runtime remain unchanged. The workflow has no matrix, tag, dispatch, schedule, release, artifact or deployment stage. Branch rules require both checks and an up-to-date branch. Baseline hosted results and timing are recorded separately in [baseline](baseline.md). Local timing does not predict hosted timing.
 
 ## Hosted implementation candidate
 
