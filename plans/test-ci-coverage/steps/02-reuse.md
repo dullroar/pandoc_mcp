@@ -1,6 +1,6 @@
 ---
 id: 02-reuse
-status: pending
+status: done
 depends_on: [01-baseline]
 touches:
   - "plans/test-ci-coverage/records/assertions.md"
@@ -11,7 +11,7 @@ touches:
 lane: none
 gate: "test -s plans/test-ci-coverage/records/assertions.md && test -s plans/test-ci-coverage/records/reuse.md && python3 scripts/plan_preflight.py --all"
 requirements: [R2]
-evidence: ""
+evidence: "Measured no-change. Three small fixture/glob trials, production format validation rank and all distinct request owners; removing bulk literal escape fails the retained actual stdio output assertion. See records/assertions.md and records/reuse.md."
 ---
 
 # Reuse metadata and consolidate equivalent assertions
