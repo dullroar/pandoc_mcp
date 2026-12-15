@@ -1,0 +1,31 @@
+schema_version = 1
+
+[levels.full]
+commands = [
+  "python3 scripts/check_context.py",
+  "python3 scripts/secret_guard.py --tracked",
+  "python3 scripts/plan_preflight.py --all",
+  "bash scripts/test_docker.sh",
+]
+timeout_minutes = 30
+exclusive = true
+ids = "unittest-verbose"
+ci_workflow = ".github/workflows/context.yml"
+ci_only = ["python3 scripts/secret_guard.py --range"]
+
+[[escalate]]
+reason = "shared fixtures"
+paths = ["tests/fixtures/**"]
+level = "full"
+compare_ids = true
+
+[[escalate]]
+reason = "test discovery and the files that build the test image"
+paths = ["tests/test_*.py", "Dockerfile", ".dockerignore", "requirements.txt", "scripts/test_docker.sh"]
+level = "full"
+compare_ids = true
+
+[[escalate]]
+reason = "security controls and test infrastructure"
+paths = ["scripts/secret_guard.py", "scripts/controls-requirements.txt", "controls.toml", ".github/workflows/**"]
+level = "full"
