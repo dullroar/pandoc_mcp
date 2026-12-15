@@ -1,6 +1,6 @@
 ---
 id: f02-declare
-status: pending
+status: done
 depends_on: [f01-audit]
 touches:
   - test-levels.toml
@@ -14,7 +14,7 @@ requirements: [R2]
 gate: test -s test-levels.toml && python3 tests/test_levels_parity.py && grep -q '^exclusive = true' test-levels.toml && grep -q '^result: pass$' plans/test-levels/records/audit.md && grep -q '^ids-equal: yes$' plans/test-levels/records/audit.md && grep -q '^validator: ok$' plans/test-levels/records/declare.md && grep -q '^full-level: passed$' plans/test-levels/records/declare.md && (grep -q '^ids-equal-to-audit: yes$' plans/test-levels/records/declare.md || (grep -q '^ids: none$' plans/test-levels/records/declare.md && grep -q '^ids-reason: .' plans/test-levels/records/declare.md)) && grep -q '^verdict: fresh$' plans/test-levels/records/declare.md && grep -Eq '^runner-commit: [0-9a-f]{40}$' plans/test-levels/records/declare.md && grep -q '^regression: ' plans/test-levels/records/declare.md && (test ! -f scripts/build_indexes.py || python3 scripts/build_indexes.py --check) && python3 scripts/plan_preflight.py plans/test-levels && (test ! -f scripts/check_context.py || python3 scripts/check_context.py) && git diff --check
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "gate passed 2026-12-15 at work commit 5f48169fbe8d (agent run; the driver checks again)"
 ---
 
 # Declare the levels, fix the report if needed and check the head
@@ -57,4 +57,7 @@ If you cannot finish, write "Resume notes" below. Keep the status `in_progress`.
 
 ## Resume notes
 
-(none)
+- Revision with the work: `5f48169fbe8d7dd332f4ed33e176f90273ba485e` (report fix: `8e2b0f7`).
+- Commands that I ran: `bash scripts/test_docker.sh` through `audit.py` (pass, 34 IDs, 17.6 / 8.6 / 8.6 s); `python3 tests/test_levels_parity.py` (8 tests, OK); `levels.py validate` (ok); `checkpoint.py check ... --level full` (CHECK PASSED, 17.2 s); `suite_ids.py compare` (exit 0, 8 new IDs); `evidence.py status` (verdict fresh).
+- Details are in `plans/test-levels/records/declare.md`.
+- Skipped: hosted CI on the exact head (not run here). Next verification: the `context` workflow on the pull request.
