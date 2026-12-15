@@ -1,6 +1,6 @@
 ---
 id: f01-audit
-status: pending
+status: done
 depends_on: []
 touches:
   - plans/test-levels/records/audit.md
@@ -9,9 +9,9 @@ touches:
 lane: none
 requirements: [R1]
 gate: test -s plans/test-levels/records/audit.md && grep -Eq '^base-commit: [0-9a-f]{40}$' plans/test-levels/records/audit.md && grep -q '^ci-command: ' plans/test-levels/records/audit.md && grep -Eq '^run-3-seconds: [0-9.]+$' plans/test-levels/records/audit.md && (grep -q '^result: pass$' plans/test-levels/records/audit.md || grep -q '^report-split: yes$' plans/test-levels/records/audit.md || (grep -q '^id-format: pytest-verbose$' plans/test-levels/records/audit.md && grep -q '^result: fail (ids not read)$' plans/test-levels/records/audit.md)) && (test ! -f scripts/build_indexes.py || python3 scripts/build_indexes.py --check) && python3 scripts/plan_preflight.py plans/test-levels && (test ! -f scripts/check_context.py || python3 scripts/check_context.py) && git diff --check
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude cli-default
+claimed_at: "2026-12-15T16:35:03Z"
+evidence: gate passed 2026-12-15 at tree 35455c59294a (driver-verified)
 ---
 
 # Audit the base state and the test IDs
@@ -45,4 +45,8 @@ If you cannot finish, write "Resume notes" below. Keep the status `in_progress`.
 
 ## Resume notes
 
-(none)
+- Audit run on base commit `48606a982a7f8713eb66593bd3096b61ba0fbd13` (after the index refresh commit).
+- Command: `python3 -I <runner>/plans/test-scheduling/pilot/audit.py --target . --suite-cmd "bash scripts/test_docker.sh" --ids unittest-verbose --out <scratch>/audit.md --scratch <new empty directory>`. Exit 2: `report-split: yes`. Times: 16.3, 8.8, 8.9 seconds.
+- Host run `python3 -m unittest discover -s tests -v`: 34 tests, 1 error (`pypandoc` not installed), about 5.3 seconds.
+- Skipped: direct `docker` call (refused by the allowlist; not needed).
+- `f02-declare` fixes the report split and runs the audit again.
