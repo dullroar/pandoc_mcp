@@ -21,6 +21,16 @@ docker build --tag "$tag" - < "$scratch/source.tar"
 trap 'docker image rm "$tag" >/dev/null; rm -rf -- "$scratch"' EXIT
 
 docker run --rm --network none --name "pandoc-mcp-test-$run_id" "$tag" bash -ec '
-    python -m unittest discover -s tests -v
+    report=$(mktemp)
+    status=0
+    python -c "
+import sys, unittest
+with open(sys.argv[1], \"w\", encoding=\"utf-8\") as stream:
+    suite = unittest.defaultTestLoader.discover(\"tests\")
+    result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+sys.exit(0 if result.wasSuccessful() else 1)
+" "$report" || status=$?
+    cat "$report"
+    test "$status" -eq 0
     python scripts/check_context.py
 '
