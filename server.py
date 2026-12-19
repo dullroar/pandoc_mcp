@@ -115,7 +115,7 @@ def pandoc_convert(
     extra_args : list[str], optional
         Raw pandoc CLI flags passed through verbatim, e.g.:
           ["--wrap=none"]                   — disable line wrapping
-          ["--atx-headers"]                 — use # headings in Markdown output
+          ["--markdown-headings=atx"]       — use # headings in Markdown output
           ["--toc"]                         — insert a table of contents
           ["--standalone"]                  — produce a complete document
           ["--reference-doc=template.docx"] — use a Word template
