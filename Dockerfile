@@ -12,8 +12,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY requirements.txt ./
-# The server uses FastMCP from version 1 of the MCP SDK.
-RUN pip install --no-cache-dir -r requirements.txt 'mcp<2'
+RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 USER pandoc-mcp
