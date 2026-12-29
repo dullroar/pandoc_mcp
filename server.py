@@ -45,6 +45,7 @@ See README.md for full tool reference and configuration options.
 """
 
 import glob as _glob
+import unicodedata
 from pathlib import Path
 
 import pypandoc
@@ -154,8 +155,15 @@ def pandoc_convert(
             if not output_file:
                 return "Error: output_file (directory path) is required for bulk pandoc_convert"
             out_dir = Path(output_file)
-            out_dir.mkdir(parents=True, exist_ok=True)
             out_ext = _FORMAT_EXT.get(to.lower(), to.lower())
+            names = set()
+            for source_path in files:
+                name = f"{Path(source_path).stem}.{out_ext}"
+                key = unicodedata.normalize("NFC", name).casefold()
+                if key in names:
+                    return f"Error: Multiple inputs map to {name}. No files written."
+                names.add(key)
+            out_dir.mkdir(parents=True, exist_ok=True)
             results = []
             for f in files:
                 out = str(out_dir / f"{Path(f).stem}.{out_ext}")

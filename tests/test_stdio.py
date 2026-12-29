@@ -99,6 +99,21 @@ class StdioTest(unittest.TestCase):
                         self.assertEqual(empty, "Error: No files match the source glob.")
 
                         await self.check_bracketed_paths(session, Path(directory))
+                        await self.check_mcp_12_collisions(session, Path(directory))
+
+    async def check_mcp_12_collisions(self, session, root):
+        for folder in ("first", "second"):
+            path = root / folder / "same.md"
+            path.parent.mkdir()
+            path.write_text(folder, encoding="utf-8")
+        destination = root / "collision"
+        result = await session.call_tool("pandoc_convert", {
+            "source": str(root / "*" / "same.md"), "to": "html5",
+            "output_file": str(destination),
+        })
+        self.assertEqual(self.tool_text(result),
+                         "Error: Multiple inputs map to same.html. No files written.")
+        self.assertFalse(destination.exists())
 
     async def check_bracketed_paths(self, session, directory):
         literal = directory / "part[12].md"
