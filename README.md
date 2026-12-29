@@ -141,7 +141,7 @@ python -m venv .venv
 .venv\Scripts\activate        # Windows
 # source .venv/bin/activate   # macOS/Linux
 
-pip install -r requirements.txt "mcp<2"
+pip install -r requirements.txt
 ```
 
 ---
@@ -224,7 +224,7 @@ Optional flags:
 | `--host` | `127.0.0.1` | Bind address |
 | `--port` | `8000` | Bind port |
 
-You can also set `FASTMCP_HOST` and `FASTMCP_PORT` environment variables instead of flags.
+Use the command-line flags to set the SSE host and port.
 
 Any MCP client that speaks HTTP/SSE (VS Code extensions, the MCP Inspector, or custom agents) can connect to `http://127.0.0.1:8000/sse`.
 

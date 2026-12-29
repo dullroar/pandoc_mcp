@@ -54,14 +54,14 @@ from tempfile import TemporaryDirectory
 
 import mcp_fs_policy as fs
 import pypandoc
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
 # Prefer the build with embedded data files. A distro binary can require
 # reads outside the sandbox to create a DOCX, ODT, PPTX or EPUB.
 _bundle = Path(pypandoc.__file__).parent / "files" / ("pandoc.exe" if os.name == "nt" else "pandoc")
 os.environ.setdefault("PYPANDOC_PANDOC", str(_bundle))
 
-mcp = FastMCP("Pandoc Conversion Server")
+mcp = MCPServer("Pandoc Conversion Server")
 
 # Maps pandoc output format names to typical file extensions
 _FORMAT_EXT = {
@@ -344,8 +344,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.transport == "sse":
-        mcp.settings.host = args.host
-        mcp.settings.port = args.port
-        mcp.run(transport="sse")
+        mcp.run(transport="sse", host=args.host, port=args.port)
     else:
         mcp.run()

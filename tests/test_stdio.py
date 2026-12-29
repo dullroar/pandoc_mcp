@@ -16,7 +16,7 @@ SERVER = Path(__file__).resolve().parents[1] / "server.py"
 
 class StdioTest(unittest.TestCase):
     def tool_text(self, result: CallToolResult) -> str:
-        self.assertFalse(result.isError, result.content)
+        self.assertFalse(result.is_error, result.content)
         self.assertEqual(len(result.content), 1)
         content = result.content[0]
         self.assertIsInstance(content, TextContent)
@@ -143,9 +143,9 @@ class StdioTest(unittest.TestCase):
 
     async def check_storage(self, session, root):
         roots = await session.call_tool("list_roots")
-        self.assertFalse(roots.isError)
-        self.assertTrue(any(root.is_relative_to(base) for base in roots.structuredContent["input_roots"]))
-        self.assertTrue(any(root.is_relative_to(base) for base in roots.structuredContent["output_roots"]))
+        self.assertFalse(roots.is_error)
+        self.assertTrue(any(root.is_relative_to(base) for base in roots.structured_content["input_roots"]))
+        self.assertTrue(any(root.is_relative_to(base) for base in roots.structured_content["output_roots"]))
         source, output = root / "input", root / "output"
         source.mkdir()
         output.mkdir()
