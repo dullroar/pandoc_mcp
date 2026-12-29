@@ -49,6 +49,7 @@ import glob as _glob
 import os
 import re
 import unicodedata
+from importlib.metadata import version as package_version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -61,7 +62,7 @@ from mcp.server import MCPServer
 _bundle = Path(pypandoc.__file__).parent / "files" / ("pandoc.exe" if os.name == "nt" else "pandoc")
 os.environ.setdefault("PYPANDOC_PANDOC", str(_bundle))
 
-mcp = MCPServer("Pandoc Conversion Server")
+mcp = MCPServer("Pandoc Conversion Server", version=package_version("mcp"))
 
 # Maps pandoc output format names to typical file extensions
 _FORMAT_EXT = {

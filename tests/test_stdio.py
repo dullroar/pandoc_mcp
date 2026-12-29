@@ -33,7 +33,8 @@ class StdioTest(unittest.TestCase):
             with anyio.fail_after(30):
                 async with stdio_client(server) as (reader, writer):
                     async with ClientSession(reader, writer) as session:
-                        await session.initialize()
+                        info = await session.initialize()
+                        assert info.server_info.version, "Missing implementation version"
                         tools = await session.list_tools()
                         self.assertEqual(
                             {tool.name for tool in tools.tools},
