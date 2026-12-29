@@ -60,6 +60,8 @@ pandoc_convert("reports/*.rst", to="docx", output_file="word/")
 
 A glob uses the output directory even if only one file matches. For example, `part[12].md` converts `part1.md` or `part2.md` when either exists, even if a file is literally named `part[12].md`. If a pattern names an existing file and matches no other path, the tool converts it as a single file. If neither a match nor a literal file exists, the tool reports an error.
 
+If two input paths produce the same output filename, the whole batch stops before writing. This check ignores case and treats canonically equivalent Unicode names as equal. Use separate destination directories for these inputs.
+
 The output directory is created automatically if it does not exist. The output file extension is inferred from the `to` format (e.g. `gfm` → `.md`, `docx` → `.docx`, `html5` → `.html`).
 
 ---
