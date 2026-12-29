@@ -89,28 +89,44 @@ Markdown → docx with reference template:
 
 ### `pandoc_convert`
 
-Convert a document between any formats pandoc supports.
+Call `list_roots()` to find authorized local folders. Relative paths start at home.
+Set `input_root` or `output_root` to a narrower directory for one call.
+Host administrators can set `PANDOC_MCP_INPUT_ROOT` and `PANDOC_MCP_OUTPUT_ROOT` to restrict access.
+
+The server uses [Pandoc's sandbox](https://pandoc.org/MANUAL.html#option--sandbox).
+Documents cannot implicitly read local includes or linked images.
+Use a separate destination. The server replaces existing outputs after conversion.
+It rejects custom readers, writers, filters, defaults files, PDF engines and directory writers.
+The sandbox cannot control all file access from those features.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `source` | `str` | required | File path (if `source_is_file=True`) or raw document text |
-| `to` | `str` | required | Output format, e.g. `gfm`, `html5`, `docx`, `pdf`, `rst`, `latex` |
+| `to` | `str` | required | Output format, e.g. `gfm`, `html5`, `docx`, `rst`, `latex` |
 | `source_format` | `str` | auto | Input format; auto-detected from file extension when using a file |
 | `source_is_file` | `bool` | `True` | `True` = source is a path; `False` = source is inline text |
 | `output_file` | `str` | none | Write output to this path instead of returning it as text |
-| `extra_args` | `list[str]` | none | Raw pandoc CLI flags, e.g. `["--wrap=none", "--toc", "--standalone"]` |
+| `extra_args` | `list[str]` | none | Allowed Pandoc options, e.g. `["--wrap=none", "--toc", "--standalone"]` |
+
+Allowed options include `--standalone` (`-s`), `--toc` (`--table-of-contents`),
+`--number-sections`, `--strip-comments`, `--preserve-tabs`, `--ascii`, `--no-highlight`,
+`--wrap=auto|none|preserve`, `--markdown-headings=atx|setext`, `--columns=1..9999`,
+`--toc-depth=1..6`, and `--eol=lf|crlf|native`. Use `--reference-doc=PATH` with a local
+DOCX, ODT or PPTX file in the selected input folder.
 
 ### `list_pandoc_formats`
 
-Returns all input and output formats supported by the locally installed pandoc version. Useful when you want to know exactly what format names to use.
+Returns built-in input and output formats for sandboxed conversion. Useful when you want to know exactly what format names to use.
 
 ---
 
 ## Requirements
 
 - Python 3.10+
-- [pandoc](https://pandoc.org/installing.html) installed and on your `PATH`
-- Python packages: `mcp[cli]` (version 1), `pypandoc`
+- Python packages from `requirements.txt`. The `pypandoc_binary` wheel includes
+  Pandoc with embedded data files for sandboxed DOCX, ODT, PPTX and EPUB output.
+  On upgrade, remove the old `pypandoc` package before installing the wheel.
+  You can set `PYPANDOC_PANDOC` to a trusted executable with equivalent sandbox and data support.
 
 ---
 
@@ -265,8 +281,7 @@ bash scripts/test_docker.sh
 The test script takes the current contents of files listed in Git. Add new project files to
 Git before running the script so it includes them. It works from a linked Git worktree.
 The image starts the stdio server by default. For an MCP client that starts the image, use
-`docker run --rm -i pandoc-mcp:local`. PDF output can require a separate PDF engine such as
-LaTeX, depending on the selected Pandoc options.
+`docker run --rm -i pandoc-mcp:local`.
 
 To run the migration plan with [ralph-looper](https://github.com/dullroar/ralph-looper), use
 the checkout that contains the committed plan:
@@ -284,3 +299,30 @@ Some ideas here were taken from [Ponytail](https://github.com/DietrichGebert/pon
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Local storage
+
+Use `list_roots()` to discover the permitted input and output directories.
+Relative paths start at the user profile unless the host sets narrower roots.
+Pass absolute local paths or set `input_root` and `output_root` for one call.
+A selected directory must exist. It restricts absolute paths on that call too.
+Use paths native to the server. Use forward slashes under WSL.
+
+The defaults include local temporary directories, AppData and mounted removable
+or USB storage. The server checks mounts again on the next call. It does not mount
+devices. A directory under /media or a non-system drive letter alone grants no access.
+Network shares, mapped drives, redirecting Windows reparse points, system files
+and known credential locations are denied. Keep the workspace free of concurrent
+writers. These checks do not isolate the process from other local programs.
+
+- Set `include_hidden=true` for hidden items. Protected paths stay blocked.
+- Set `allow_appdata_write=true` for AppData destinations outside temporary folders.
+- Set `allow_hydration=true` only for exact online-only files. The limit is 256 MiB
+  of declared file sizes per request. Scans do not hydrate placeholder files.
+- To enable Windows paths in WSL, the host sets `MCP_WSL_WINDOWS_PYTHON` to an
+  absolute WSL path to a trusted native Windows Python 3 executable. The server
+  queries local drive types and Windows attributes through that interpreter.
+  If the probe fails, Windows paths remain unavailable.
+
+The versioned policy ships as `mcp_fs_policy.py` and `mcp_windows.py` with a shared
+conformance suite. Keep these files identical across the six repositories.

@@ -44,12 +44,22 @@ Convert raw Markdown text to HTML5:
 See README.md for full tool reference and configuration options.
 """
 
+import fnmatch
 import glob as _glob
+import os
+import re
 import unicodedata
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import mcp_fs_policy as fs
 import pypandoc
 from mcp.server.fastmcp import FastMCP
+
+# Prefer the build with embedded data files. A distro binary can require
+# reads outside the sandbox to create a DOCX, ODT, PPTX or EPUB.
+_bundle = Path(pypandoc.__file__).parent / "files" / ("pandoc.exe" if os.name == "nt" else "pandoc")
+os.environ.setdefault("PYPANDOC_PANDOC", str(_bundle))
 
 mcp = FastMCP("Pandoc Conversion Server")
 
@@ -59,7 +69,7 @@ _FORMAT_EXT = {
     "markdown": "md", "markdown_strict": "md", "markdown_mmd": "md",
     "html": "html", "html5": "html", "html4": "html",
     "docx": "docx", "odt": "odt", "pptx": "pptx",
-    "pdf": "pdf", "epub": "epub", "epub2": "epub", "epub3": "epub",
+    "epub": "epub", "epub2": "epub", "epub3": "epub",
     "rst": "rst", "latex": "tex", "context": "tex",
     "mediawiki": "wiki", "dokuwiki": "wiki", "tikiwiki": "wiki",
     "plain": "txt", "asciidoc": "adoc", "asciidoctor": "adoc",
@@ -68,17 +78,122 @@ _FORMAT_EXT = {
 }
 
 
-def _glob_matches(source: str) -> list[str] | None:
-    """Return glob matches, or None for an exact file path."""
-    if not _glob.has_magic(source):
-        return None
-    matches = sorted(_glob.glob(source, recursive=True))
-    if (not matches or matches == [source]) and Path(source).is_file():
-        return None
-    return matches
+def _roots(output=False):
+    key = "PANDOC_MCP_OUTPUT_ROOT" if output else "PANDOC_MCP_INPUT_ROOT"
+    return [Path(os.environ[key])] if os.environ.get(key) else None
 
 
 @mcp.tool()
+def list_roots() -> dict[str, object]:
+    """List authorized local input and output folders, including mounted removable media."""
+    return fs.list_roots(inputs=_roots(), outputs=_roots(True))
+
+
+def _path(raw, *, output=False, discover=False):
+    base, relative = fs.locate(str(raw), roots=_roots(output), output=output, discover=discover)
+    return base / relative
+
+
+def _glob_matches(source: str) -> list[Path] | None:
+    """Validate each directory before listing it. Do not follow links during discovery."""
+    if not _glob.has_magic(source):
+        return None
+    parts = Path(source).parts
+    if ".." in parts:
+        raise ValueError("Parent traversal is not allowed.")
+    start = next(i for i, part in enumerate(parts) if _glob.has_magic(part))
+    root = _path(Path(*parts[:start]))
+    matches = set()
+    pending = [(root, start)]
+    seen = set()
+    while pending:
+        parent, i = pending.pop()
+        if (parent, i) in seen or not parent.is_dir():
+            continue
+        seen.add((parent, i))
+        recursive = parts[i] == "**"
+        if recursive and i + 1 < len(parts):
+            pending.append((parent, i + 1))
+        for entry in parent.iterdir():
+            if not fnmatch.fnmatch(entry.name, parts[i]):
+                continue
+            try:
+                candidate = _path(entry, discover=True)
+            except fs.Denied:
+                continue
+            if candidate.is_file() and i == len(parts) - 1:
+                matches.add(candidate)
+            elif candidate.is_dir() and not candidate.is_symlink():
+                if recursive or i + 1 < len(parts):
+                    pending.append((candidate, i if recursive else i + 1))
+    # Keep the exact-file fallback for legal names such as "part[12].md".
+    if not matches and not any(c in source for c in "*?") and _path(source).is_file():
+        return None
+    return sorted(matches)
+
+
+def _arguments(extra_args):
+    # Pass --sandbox explicitly. Old backends must reject it instead of silently
+    # ignoring a library option. A filter or PDF engine runs outside this sandbox.
+    args = ["--sandbox"]
+    flags = {"--toc", "--table-of-contents", "--standalone", "-s", "--number-sections",
+             "--strip-comments", "--preserve-tabs", "--ascii", "--no-highlight"}
+    for arg in extra_args or []:
+        if arg in flags or re.fullmatch(
+            r"--(wrap=(auto|none|preserve)|markdown-headings=(atx|setext)|"
+            r"columns=[1-9][0-9]{0,3}|toc-depth=[1-6]|eol=(lf|crlf|native))", arg
+        ):
+            args.append(arg)
+        elif arg.startswith("--reference-doc="):
+            reference = _path(arg.partition("=")[2])
+            if not reference.is_file() or reference.suffix.lower() not in {".docx", ".odt", ".pptx"}:
+                raise ValueError("Use a local DOCX, ODT or PPTX reference document.")
+            args.append(f"--reference-doc={reference}")
+        else:
+            raise ValueError("Unsupported Pandoc option. Use a documented formatting option.")
+    return args
+
+
+def _format(value):
+    # Only built-in formats with optional extension toggles. pypandoc also
+    # validates built-in names but permits a Lua file as a custom writer.
+    if not re.fullmatch(r"[a-zA-Z0-9_]+(?:[+-][a-zA-Z0-9_]+)*", value):
+        raise ValueError("Use a built-in Pandoc format.")
+    name = re.split("[+-]", value.lower())[0]
+    if name in {"pdf", "chunkedhtml"}:
+        raise ValueError("Use a single-file format that supports the Pandoc sandbox.")
+    return name
+
+
+def _convert(source, to, source_format, args, destination):
+    if isinstance(source, Path):
+        source = _path(source)
+        if not source.is_file():
+            raise ValueError("Expected a local input file.")
+        _format(source_format or source.suffix.lstrip("."))
+        converter = pypandoc.convert_file
+        # pypandoc expands globs too. Pass this match as a literal path.
+        data = _glob.escape(str(source))
+    else:
+        converter = pypandoc.convert_text
+        data = source
+
+    if destination is None:
+        return converter(data, to, format=source_format, extra_args=args)
+    if destination.suffix.lower() == ".pdf":
+        raise ValueError("PDF engines run outside the Pandoc sandbox.")
+    if source == destination:
+        raise ValueError("Use a separate destination.")
+    # Publish only the completed file. Never truncate an existing file via a hard link.
+    with TemporaryDirectory(dir=destination.parent) as scratch:
+        staged = Path(scratch) / ("converted" + destination.suffix)
+        converter(data, to, format=source_format, outputfile=str(staged), extra_args=args)
+        os.replace(staged, _path(destination, output=True))
+    return f"Written to {destination}"
+
+
+@mcp.tool()
+@fs.scoped
 def pandoc_convert(
     source: str,
     to: str,
@@ -101,7 +216,7 @@ def pandoc_convert(
         or raw document text/markup when source_is_file=False.
     to : str
         Output format. Common values: gfm (GitHub-Flavored Markdown), commonmark,
-        markdown, html, html5, docx, odt, pdf, rst, latex, mediawiki, epub, plain,
+        markdown, html, html5, docx, odt, rst, latex, mediawiki, epub, plain,
         asciidoc, textile, org, json. Use list_pandoc_formats() to see all options.
     source_format : str, optional
         Input format. Auto-detected from file extension when source_is_file=True.
@@ -114,13 +229,12 @@ def pandoc_convert(
         path (e.g. "out/") and each converted file is placed there. If omitted for
         a single file, converted content is returned as a string.
     extra_args : list[str], optional
-        Raw pandoc CLI flags passed through verbatim, e.g.:
+        Formatting options from the allowlist, e.g.:
           ["--wrap=none"]                   — disable line wrapping
           ["--markdown-headings=atx"]       — use # headings in Markdown output
           ["--toc"]                         — insert a table of contents
           ["--standalone"]                  — produce a complete document
           ["--reference-doc=template.docx"] — use a Word template
-          ["--lua-filter=my.lua"]           — apply a Lua filter
 
     Returns
     -------
@@ -144,56 +258,50 @@ def pandoc_convert(
     Convert all Markdown files to Word (one call, no loop):
         source="drafts/*.md", to="docx", output_file="word/"
     """
-    args = extra_args or []
-
-    # Use the bulk output contract even if the glob matches just one file.
-    if source_is_file:
-        files = _glob_matches(source)
-        if files is not None:
-            if not files:
-                return "Error: No files match the source glob."
-            if not output_file:
-                return "Error: output_file (directory path) is required for bulk pandoc_convert"
-            out_dir = Path(output_file)
-            out_ext = _FORMAT_EXT.get(to.lower(), to.lower())
-            names = set()
-            for source_path in files:
-                name = f"{Path(source_path).stem}.{out_ext}"
-                key = unicodedata.normalize("NFC", name).casefold()
-                if key in names:
-                    return f"Error: Multiple inputs map to {name}. No files written."
-                names.add(key)
-            out_dir.mkdir(parents=True, exist_ok=True)
-            results = []
-            for f in files:
-                out = str(out_dir / f"{Path(f).stem}.{out_ext}")
-                try:
-                    # pypandoc also expands globs. Pass this match as a literal path.
-                    pypandoc.convert_file(_glob.escape(f), to, format=source_format, outputfile=out, extra_args=args)
-                    results.append(f"[{Path(f).name}] → Written to {Path(out).name}")
-                except Exception as e:
-                    results.append(f"[{Path(f).name}] → Error: {e}")
-            return "\n".join(results)
-
-    # Single file or raw text
-    out = output_file or None
     try:
-        if source_is_file:
-            result = pypandoc.convert_file(_glob.escape(source), to, format=source_format, outputfile=out, extra_args=args)
-        else:
-            if not source_format:
-                return "Error: source_format is required when source_is_file=False."
-            result = pypandoc.convert_text(source, to, format=source_format, outputfile=out, extra_args=args)
-        if out:
-            return f"Written to {out}"
-        return result
-    except Exception as e:
-        return f"Error: {e}"
+        target = _format(to)
+        if source_format:
+            _format(source_format)
+        if not source_is_file and not source_format:
+            return "Error: source_format is required when source_is_file=False."
+        args = _arguments(extra_args)
+        destination = _path(output_file, output=True) if output_file else None
+        files = _glob_matches(source) if source_is_file else None
+        if files is None:
+            return _convert(_path(source) if source_is_file else source, to, source_format, args, destination)
+        if not files:
+            return "Error: No files match the source glob."
+        if destination is None:
+            return "Error: output_file (directory path) is required for bulk pandoc_convert"
+
+        names = set()
+        outputs = []
+        extension = _FORMAT_EXT.get(target, target)
+        for path in files:
+            name = f"{path.stem}.{extension}"
+            key = unicodedata.normalize("NFC", name).casefold()
+            if key in names:
+                return f"Error: Multiple inputs map to {name}. No files written."
+            names.add(key)
+            outputs.append(_path(destination / name, output=True))
+        if set(outputs).intersection(files):
+            return "Error: Use a separate destination for batch conversion."
+        destination.mkdir(parents=True, exist_ok=True)
+        results = []
+        for path, out in zip(files, outputs):
+            try:
+                _convert(path, to, source_format, args, out)
+                results.append(f"[{path.name}] → Written to {out.name}")
+            except Exception as exc:
+                results.append(f"[{path.name}] → Error: {exc}")
+        return "\n".join(results)
+    except Exception as exc:
+        return f"Error: {exc}"
 
 
 @mcp.tool()
 def list_pandoc_formats() -> str:
-    """List all pandoc input and output formats supported by the locally installed pandoc version.
+    """List installed built-in formats available for sandboxed conversion.
 
     Call this to discover valid values for the `to` and `source_format` parameters
     of pandoc_convert(), or to check which formats this pandoc installation supports.
@@ -202,7 +310,7 @@ def list_pandoc_formats() -> str:
         version = pypandoc.get_pandoc_version()
         inputs, outputs = pypandoc.get_pandoc_formats()
         input_list = ", ".join(sorted(inputs))
-        output_list = ", ".join(sorted(outputs))
+        output_list = ", ".join(sorted(set(outputs) - {"pdf", "chunkedhtml"}))
         return (
             f"pandoc {version}\n\n"
             f"Input formats:\n{input_list}\n\n"

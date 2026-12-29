@@ -37,7 +37,7 @@ class StdioTest(unittest.TestCase):
                         tools = await session.list_tools()
                         self.assertEqual(
                             {tool.name for tool in tools.tools},
-                            {"list_pandoc_formats", "pandoc_convert"},
+                            {"list_pandoc_formats", "pandoc_convert", "list_roots"},
                         )
 
                         formats = self.tool_text(await session.call_tool("list_pandoc_formats"))
@@ -100,6 +100,7 @@ class StdioTest(unittest.TestCase):
 
                         await self.check_bracketed_paths(session, Path(directory))
                         await self.check_mcp_12_collisions(session, Path(directory))
+                        await self.check_storage(session, Path(directory))
 
     async def check_mcp_12_collisions(self, session, root):
         for folder in ("first", "second"):
@@ -139,3 +140,51 @@ class StdioTest(unittest.TestCase):
         self.assertIn("[part[12].md] → Written to part[12].html", self.tool_text(result).splitlines())
         self.assertEqual((destination / "part[12].html").read_text(encoding="utf-8").strip(),
                          "<p>Literal.</p>")
+
+    async def check_storage(self, session, root):
+        roots = await session.call_tool("list_roots")
+        self.assertFalse(roots.isError)
+        self.assertTrue(any(root.is_relative_to(base) for base in roots.structuredContent["input_roots"]))
+        self.assertTrue(any(root.is_relative_to(base) for base in roots.structuredContent["output_roots"]))
+        source, output = root / "input", root / "output"
+        source.mkdir()
+        output.mkdir()
+        for name in ("visible.md", ".draft.md", ".env.md"):
+            (source / name).write_text("Example.", encoding="utf-8")
+
+        async def convert(**kwargs):
+            args = {"input_root": str(source), "output_root": str(output), "source": "visible.md",
+                    "to": "html5", **kwargs}
+            return self.tool_text(await session.call_tool("pandoc_convert", args))
+
+        self.assertEqual(await convert(source="**/*.md", output_file="batch"),
+                         "[visible.md] → Written to visible.html")
+        self.assertEqual(await convert(source=".draft.md", include_hidden=True), "<p>Example.</p>\n")
+        for request in [
+            {"source": ".draft.md"},
+            {"source": ".env.md", "include_hidden": True},
+            {"source": str(root / "example.md")},
+            {"source": "../example.md"},
+            {"output_file": str(root / "forbidden.html")},
+            {"extra_args": ["--reference-doc=../template.docx"]},
+            {"extra_args": ["--defaults=config.yaml"]},
+            {"extra_args": ["--lua-filter=custom.lua"]},
+            {"extra_args": ["--sandbox=false"]},
+            {"to": "custom.lua"},
+            {"to": "pdf", "output_file": "book.pdf"},
+        ]:
+            self.assertTrue((await convert(**request)).startswith("Error:"), request)
+        self.assertFalse((root / "forbidden.html").exists())
+        # Exercise an actual writer that depends on Pandoc's embedded data.
+        self.assertEqual(await convert(to="docx", output_file="book.docx"),
+                         f"Written to {output / 'book.docx'}")
+        self.assertTrue((output / "book.docx").read_bytes().startswith(b"PK"))
+        (source / "template.docx").write_bytes((output / "book.docx").read_bytes())
+        self.assertEqual(await convert(to="docx", output_file="report.docx",
+                                       extra_args=["--reference-doc=template.docx"]),
+                         f"Written to {output / 'report.docx'}")
+        # An indirect reStructuredText include must not read another document.
+        (root / "private.rst").write_text("Private fixture", encoding="utf-8")
+        result = await convert(source_is_file=False, source_format="rst",
+                               source=f".. include:: {root / 'private.rst'}\n")
+        self.assertNotIn("Private fixture", result)

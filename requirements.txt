@@ -1,2 +1,2 @@
 mcp[cli]<2
-pypandoc
+pypandoc_binary==1.17
