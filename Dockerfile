@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        ca-certificates git pandoc python3-venv \
+        ca-certificates git python3-venv \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/pandoc-mcp \
     && useradd --create-home pandoc-mcp
