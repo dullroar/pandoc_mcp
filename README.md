@@ -45,7 +45,7 @@ This becomes a Lego brick: convert → lint → summarize → diff → package �
 
 ## Bulk Operations
 
-`pandoc_convert` accepts a **glob pattern** for `source` (when `source_is_file=True`). Set `output_file` to a **directory path** (e.g. `"html/"`) — the tool expands the glob, converts every match, and writes each result using the appropriate extension for the target format.
+With `source_is_file=True`, pass a glob pattern as `source` and a directory as `output_file`. The server expands the pattern and writes each result to that directory. Use `**` to search subfolders, as in `docs/**/*.md`.
 
 ```python
 # Convert every Markdown file to standalone HTML — one call, no loop
@@ -58,11 +58,15 @@ pandoc_convert("site/*.html", to="gfm", output_file="markdown/", extra_args=["--
 pandoc_convert("reports/*.rst", to="docx", output_file="word/")
 ```
 
-A glob uses the output directory even if only one file matches. For example, `part[12].md` converts `part1.md` or `part2.md` when either exists, even if a file is literally named `part[12].md`. If a pattern names an existing file and matches no other path, the tool converts it as a single file. If neither a match nor a literal file exists, the tool reports an error.
+A glob requires an output directory even if only one file matches. Brackets can be part of a pattern or a literal file name.
 
-If two input paths produce the same output filename, the whole batch stops before writing. This check ignores case and treats canonically equivalent Unicode names as equal. Use separate destination directories for these inputs.
+- If `part1.md` or `part2.md` exists, `part[12].md` selects those matches. It skips the file named literally `part[12].md`.
+- If neither matches, the server tries the exact path `part[12].md` as a single file. In this case, specify an output file name or omit it for text output. This fallback does not apply to patterns with `*` or `?`.
+- A broader pattern such as `part*.md` selects all three files when present. The server passes each match to Pandoc as a literal path.
 
-The output directory is created automatically if it does not exist. The output file extension is inferred from the `to` format (e.g. `gfm` → `.md`, `docx` → `.docx`, `html5` → `.html`).
+The server puts all outputs in one directory, even for inputs from different subfolders. If two inputs produce the same output name, the whole batch stops before writing. This check ignores case and treats canonically equivalent Unicode names as equal. The server also rejects a batch if an output path is an input path.
+
+The server creates the batch directory if needed. It uses the `to` format to choose the output extension (e.g. `gfm` → `.md`, `docx` → `.docx`, `html5` → `.html`). Once conversion starts, each file can succeed or fail independently. Check each result line for `Written to` or `Error:`. A later failure leaves earlier outputs in place.
 
 ---
 
@@ -81,6 +85,7 @@ Markdown → standalone HTML:
 Markdown → docx with reference template:
 
     to: docx
+    output_file: draft.docx
     extra_args: ["--reference-doc=template.docx"]
 
 ---
@@ -103,9 +108,9 @@ The sandbox cannot control all file access from those features.
 |---|---|---|---|
 | `source` | `str` | required | File path (if `source_is_file=True`) or raw document text |
 | `to` | `str` | required | Output format, e.g. `gfm`, `html5`, `docx`, `rst`, `latex` |
-| `source_format` | `str` | auto | Input format; auto-detected from file extension when using a file |
+| `source_format` | `str` | auto for files | Required for inline text. For a file, the server can infer the format from the extension. |
 | `source_is_file` | `bool` | `True` | `True` = source is a path; `False` = source is inline text |
-| `output_file` | `str` | none | Write output to this path instead of returning it as text |
+| `output_file` | `str` | none | For a single conversion, use a file in an existing folder. Omit it to return text. Use a file for binary output such as DOCX. For a glob, use a directory. |
 | `extra_args` | `list[str]` | none | Allowed Pandoc options, e.g. `["--wrap=none", "--toc", "--standalone"]` |
 
 Allowed options include `--standalone` (`-s`), `--toc` (`--table-of-contents`),
@@ -122,7 +127,7 @@ Returns built-in input and output formats for sandboxed conversion. Useful when 
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11 or later for MCP SDK v2
 - Python packages from `requirements.txt`. The `pypandoc_binary` wheel includes
   Pandoc with embedded data files for sandboxed DOCX, ODT, PPTX and EPUB output.
   On upgrade, remove the old `pypandoc` package before installing the wheel.
@@ -228,15 +233,7 @@ Use the command-line flags to set the SSE host and port.
 
 Any MCP client that speaks HTTP/SSE (VS Code extensions, the MCP Inspector, or custom agents) can connect to `http://127.0.0.1:8000/sse`.
 
-**Tunneling for a one-off remote demo** (e.g., ChatGPT connector):
-
-```bash
-python server.py --transport sse &
-ngrok http 8000
-# Paste the ngrok HTTPS URL into the ChatGPT custom connector dialog
-```
-
-> Note: for production exposure add an auth token. For local experiments, localhost is fine.
+The server has no command-line option for authentication. Keep the SSE endpoint local. For a remote demo, restrict the input and output roots and put an authenticated gateway in front of the server.
 
 ---
 
@@ -283,12 +280,8 @@ Git before running the script so it includes them. It works from a linked Git wo
 The image starts the stdio server by default. For an MCP client that starts the image, use
 `docker run --rm -i pandoc-mcp:local`.
 
-To run the migration plan with [ralph-looper](https://github.com/dullroar/ralph-looper), use
-the checkout that contains the committed plan:
-
-```bash
-ralph-looper --repo . --plan ralphify --agent codex
-```
+The [ralphify migration plan](./plans/archive/ralphify/plan.md) is archived.
+See the [plans index](./plans/AGENTS.md) for active plans.
 
 ---
 
