@@ -11,11 +11,11 @@ An MCP-facing conversion boundary around Pandoc, via pypandoc.
   the repository.
 - Write in Simplified Technical English. Use short sentences, active voice and consistent terms.
 - Do not push, publish, force-push or add a remote without authorization. When the user says "PR it" or runs `/prit`, that is authorization to push the current branch, open a PR, merge it and delete the merged branch (see `docs/prit.md`). It does not cover other branches, force-push or a new remote.
-- Do not weaken the controls. You may run the local checks at any time. CI runs them in all cases.
+- Preserve the controls. You may run local checks at any time. CI always runs them.
   Do not change or disable the controls, the pin (`scripts/controls-requirements.txt`),
-  `controls.toml` or the workflows to make an unrelated task pass. The driver checks the gate and
-  `touches` of each step. A change to the gate or a file outside `touches` fails the step. Send each
-  piece of work to the cheapest executor that can do it, and let the gate decide if the work is done.
+  `controls.toml` or the workflows to make an unrelated task pass.
+- Use the least expensive executor that can do the work. The gate determines completion.
+  The driver fails a step if you change its gate or a file outside `touches`.
   The full policy is at <https://github.com/dullroar/ralph-looper/blob/main/docs/routing.md>.
 - User instructions come first. When sources conflict, use this order. Read this file before
   `docs/design/`, then the named plan, domain documentation and references, `memory/`,
@@ -61,7 +61,7 @@ to routed files. Edit the generated sections through the script.
 - Approve the requirements and protected checks in `spec.md` before execution. Proceed through the
   approved steps without asking for routine decisions. Diagnose and fix failures within scope.
 - Escalate contradictions, scope changes, actions outside delegated authority and protected checks
-  that cannot pass as written. Never weaken, skip or delete a protected check to make it pass.
+  that cannot pass as written. Do not weaken, skip or delete a protected check to make it pass.
 - Run steps in parallel only when there is no dependency and their `touches` do not overlap.
   If independence is uncertain, run the steps in order. After parallel steps merge, run the combined
   validation in the spec.
