@@ -194,6 +194,9 @@ def _convert(source, to, source_format, args, destination):
         data = source
 
     if destination is None:
+        # Inline MCP text has a portable default. Leave file output native.
+        if not any(arg.startswith("--eol=") for arg in args):
+            args = [*args, "--eol=lf"]
         return converter(data, to, format=source_format, extra_args=args)
     if destination.suffix.lower() == ".pdf":
         raise ValueError("PDF engines run outside the Pandoc sandbox.")
@@ -242,6 +245,7 @@ def pandoc_convert(
     source_is_file : bool, default True
         True  → source is a file path; calls convert_file().
         False → source is raw content string; calls convert_text().
+        Inline results default to LF. Set --eol=crlf or --eol=native to override.
     output_file : str, optional
         Write output to this path. For bulk (glob) operations, supply a directory
         path (e.g. "out/") and each converted file is placed there. If omitted for
