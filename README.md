@@ -43,6 +43,34 @@ This becomes a Lego brick: convert → lint → summarize → diff → package �
 
 ---
 
+## Build a local trip archive
+
+Start with local copies of OneDrive files, a DOCX export from Google Docs
+and a Google Takeout ZIP of Google Photos. The servers work on local files.
+They do not sign in to cloud accounts or sync them.
+
+Register the servers you need as separate stdio entries in one MCP host.
+Use each project's setup instructions. The host calls the tools in sequence
+and passes file paths between them. Keep originals, extracted files and
+derivatives in separate directories. Check each server's permitted roots with
+`list_roots` where available. For example, the ZIP output directory must be
+within the photo server's input roots for it to read extracted photos.
+
+| Server | Role in the archive |
+| --- | --- |
+| [archive_mcp](https://github.com/dullroar/archive_mcp) | Review a ZIP extraction plan, then extract and verify the selected files. |
+| [metadata_mcp](https://github.com/dullroar/metadata_mcp) | Inspect files and compare selected metadata before and after conversion. |
+| `pandoc_mcp` (this server) | Convert a travel journal from DOCX to Markdown. |
+| [vips_mcp](https://github.com/dullroar/vips_mcp) | Make photo thumbnails and check their dimensions and orientation. |
+| [ffmpeg_mcp](https://github.com/dullroar/ffmpeg_mcp) | Probe video and audio files and make viewing or listening copies. |
+| [gpx_mcp](https://github.com/dullroar/gpx_mcp) | Validate GPX tracks and summarize distances and times. |
+| [mbox_mcp](https://github.com/dullroar/mbox_mcp) | Inspect a limited set of messages from a Takeout mailbox and export selected mail locally. |
+
+For a Google Docs journal, check `list_pandoc_formats` and use
+`pandoc_convert` to write a new Markdown file. Compare its headings and
+links with the DOCX export. Ask `metadata` to inspect the new file and read
+its front matter with `read_document_attributes`. Record any missing fields.
+
 ## Bulk Operations
 
 With `source_is_file=True`, pass a glob pattern as `source` and a directory as `output_file`. The server expands the pattern and writes each result to that directory. Use `**` to search subfolders, as in `docs/**/*.md`.
