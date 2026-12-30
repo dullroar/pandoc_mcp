@@ -49,6 +49,21 @@ class StdioTest(unittest.TestCase):
                         self.assertIn("markdown", inputs.split("\n", 1)[1].split(", "))
                         self.assertIn("html5", outputs.split("\n", 1)[1].split(", "))
 
+                        import json
+                        routes = json.loads(self.tool_text(await session.call_tool(
+                            "list_pandoc_formats", {"archive_only": True})))
+                        self.assertEqual(routes["readers"]["htm"], "html")
+                        self.assertNotIn("pdf", routes["writers"])
+                        self.assertNotIn("xlsx", routes["writers"])
+                        self.assertIn("xlsx", routes["readers"])
+                        self.assertEqual(routes["writers"]["ipynb"], "ipynb")
+                        for name, contents in (("saved.HTM", "<p>Example</p>"),
+                                               ("note.txt", "Example"), ("table.csv", "col\nExample")):
+                            source = Path(directory) / name
+                            source.write_text(contents, encoding="utf-8")
+                            result = await session.call_tool("pandoc_convert", {"source": str(source), "to": "plain"})
+                            self.assertIn("Example", self.tool_text(result))
+
                         inline = await session.call_tool("pandoc_convert", {
                             "source": "# Example\n\n**Synthetic fixture**\n",
                             "source_format": "markdown",

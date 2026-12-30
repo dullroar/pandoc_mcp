@@ -347,3 +347,16 @@ writers. These checks do not isolate the process from other local programs.
 
 The versioned policy ships as `mcp_fs_policy.py` and `mcp_windows.py` with a shared
 conformance suite. Keep these files identical across the six repositories.
+
+## Archive format handoff
+
+Call `list_pandoc_formats(archive_only=true)` for a JSON map of filename
+extensions to installed readers and writers to output extensions. This view
+omits slide frameworks. TXT uses Markdown syntax. HTM and XHTML use HTML.
+Use an explicit `source_format` to override a filename hint. The default
+discovery call still lists all installed formats. A reader such as XLSX
+does not imply a writer. Check legacy Office files before conversion.
+
+Write to a separate `output_file`. Pass the same file to
+`metadata.inspect_file` under an authorized input root. For an HTML or
+Markdown derivative, check `metadata.read_document_attributes` too.

@@ -46,6 +46,7 @@ See README.md for full tool reference and configuration options.
 
 import fnmatch
 import glob as _glob
+import json
 import os
 import re
 import unicodedata
@@ -75,7 +76,18 @@ _FORMAT_EXT = {
     "mediawiki": "wiki", "dokuwiki": "wiki", "tikiwiki": "wiki",
     "plain": "txt", "asciidoc": "adoc", "asciidoctor": "adoc",
     "textile": "textile", "org": "org", "json": "json",
+    "rtf": "rtf", "ipynb": "ipynb", "typst": "typ",
     "man": "1", "ms": "ms", "opml": "opml",
+}
+
+
+# Do not infer a Pandoc AST from arbitrary JSON or an XML dialect from .xml.
+_ARCHIVE_READERS = {
+    "md": "markdown", "markdown": "markdown", "mdown": "markdown", "mkd": "markdown",
+    "txt": "markdown", "htm": "html", "html": "html", "xhtml": "html",
+    "tex": "latex", "adoc": "asciidoc", "typ": "typst",
+    **{name: name for name in ("docx", "odt", "epub", "pptx", "xlsx", "csv", "tsv",
+                               "rtf", "ipynb", "rst", "org", "opml", "textile")},
 }
 
 
@@ -171,7 +183,9 @@ def _convert(source, to, source_format, args, destination):
         source = _path(source)
         if not source.is_file():
             raise ValueError("Expected a local input file.")
-        _format(source_format or source.suffix.lstrip("."))
+        suffix = source.suffix.lower().lstrip(".")
+        source_format = source_format or _ARCHIVE_READERS.get(suffix)
+        _format(source_format or suffix)
         converter = pypandoc.convert_file
         # pypandoc expands globs too. Pass this match as a literal path.
         data = _glob.escape(str(source))
@@ -203,7 +217,10 @@ def pandoc_convert(
     output_file: str | None = None,
     extra_args: list[str] | None = None,
 ) -> str:
-    """Convert a document between formats using pandoc.
+    """Convert a document or glob. Read DOCX, ODT, HTM, RTF, EPUB, IPYNB, PPTX,
+    XLSX, CSV and TSV when listed. TXT uses Markdown. Pass the written path to
+    metadata.inspect_file under its input root. Use list_pandoc_formats(archive_only=true)
+    to discover actual readers, writers and aliases.
 
     Accepts a glob pattern for source (when source_is_file=True) to convert an
     entire folder of documents in one call. Supply a directory path (e.g. "out/")
@@ -301,15 +318,28 @@ def pandoc_convert(
 
 
 @mcp.tool()
-def list_pandoc_formats() -> str:
+def list_pandoc_formats(archive_only: bool = False) -> str:
     """List installed built-in formats available for sandboxed conversion.
 
+    Set archive_only=true for a JSON extension map with reader and writer directions.
     Call this to discover valid values for the `to` and `source_format` parameters
     of pandoc_convert(), or to check which formats this pandoc installation supports.
     """
     try:
         version = pypandoc.get_pandoc_version()
         inputs, outputs = pypandoc.get_pandoc_formats()
+        if archive_only:
+            return json.dumps({
+                "version": str(version),
+                "readers": {ext: reader for ext, reader in _ARCHIVE_READERS.items() if reader in inputs},
+                "writers": {writer: ext for writer, ext in _FORMAT_EXT.items() if writer in outputs},
+                "unavailable_readers": sorted(ext for ext, reader in _ARCHIVE_READERS.items()
+                                              if reader not in inputs),
+                "other_tools": {"pdf": "metadata.inspect_container", "sqlite": "metadata.query_sqlite",
+                                "zip": "archive.inspect_archive"},
+                "legacy_office": "Convert DOC, PPT, XLS, XLR and WPS to modern formats first.",
+                "handoff": "Use output_file as metadata.inspect_file path under a permitted input root.",
+            }, sort_keys=True)
         input_list = ", ".join(sorted(inputs))
         output_list = ", ".join(sorted(set(outputs) - {"pdf", "chunkedhtml"}))
         return (
