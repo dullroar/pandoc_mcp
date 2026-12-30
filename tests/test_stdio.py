@@ -75,6 +75,13 @@ class StdioTest(unittest.TestCase):
                             '<h1 id="example">Example</h1>\n<p><strong>Synthetic fixture</strong></p>',
                         )
 
+                        crlf = await session.call_tool("pandoc_convert", {
+                            "source": "# Example\n\nSecond paragraph",
+                            "source_format": "markdown", "source_is_file": False,
+                            "to": "html5", "extra_args": ["--eol=crlf"],
+                        })
+                        self.assertIn("</h1>\r\n<p>", self.tool_text(crlf))
+
                         fixture = Path(directory) / "example.md"
                         fixture.write_text("A *local* fixture.\n", encoding="utf-8")
                         output = fixture.with_suffix(".html")
