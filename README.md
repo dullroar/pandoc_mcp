@@ -145,11 +145,15 @@ Allowed options include `--standalone` (`-s`), `--toc` (`--table-of-contents`),
 `--number-sections`, `--strip-comments`, `--preserve-tabs`, `--ascii`, `--no-highlight`,
 `--wrap=auto|none|preserve`, `--markdown-headings=atx|setext`, `--columns=1..9999`,
 `--toc-depth=1..6`, and `--eol=lf|crlf|native`. Use `--reference-doc=PATH` with a local
-DOCX, ODT or PPTX file in the selected input folder.
+DOCX, ODT or PPTX file in the selected input folder. Inline text defaults
+to LF on all platforms. Set `--eol=crlf` or `--eol=native` to override it.
+File output keeps Pandoc's native default unless you specify `--eol`.
 
 ### `list_pandoc_formats`
 
-Returns built-in input and output formats for sandboxed conversion. Useful when you want to know exactly what format names to use.
+Returns built-in input and output formats for sandboxed conversion. Set `archive_only=true` for a JSON map of installed archive readers and
+writers. Check both directions. A reader does not guarantee an output format.
+See [the archive handoff](#archive-format-handoff).
 
 ---
 
