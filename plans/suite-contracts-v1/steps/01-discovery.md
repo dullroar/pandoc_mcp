@@ -1,6 +1,6 @@
 ---
 id: 01-discovery
-status: pending
+status: done
 depends_on: []
 touches:
   - plans/AGENTS.md
@@ -13,9 +13,9 @@ lane: none
 requirements: [R1]
 gate: python3 scripts/build_indexes.py && python3 scripts/check_context.py && PYTHONPATH=tests python3 -m unittest -v test_suite_discovery test_stdio
 test_level: full
-claimed_by: ""
-claimed_at: ""
-evidence: "2027-01-01, 122853a222fac190338d8804c50fb2e6eb7768d6. Gate exit 0. Five tests ran. No skips. See Record."
+claimed_by: codex cli-default
+claimed_at: "2027-01-02T03:55:05Z"
+evidence: gate passed 2027-01-02 at tree 967111539ff0 (driver-verified)
 ---
 
 # Serve Pandoc discovery without changing old calls
