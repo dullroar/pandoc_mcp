@@ -1,6 +1,6 @@
 ---
 id: 02-handoff
-status: pending
+status: done
 depends_on: [01-discovery]
 touches:
   - tests/test_suite_handoff.py
@@ -8,9 +8,9 @@ lane: none
 requirements: [R2, R3]
 gate: PYTHONPATH=tests python3 -m unittest -v test_suite_handoff test_stdio test_fs_policy.StoragePolicy.test_no_replace_without_hard_links
 test_level: full
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex cli-default
+claimed_at: "2027-01-02T04:00:23Z"
+evidence: gate passed 2027-01-02 at tree cf24d7bd5dc5 (driver-verified)
 ---
 
 # Check standalone documents and batch failures
