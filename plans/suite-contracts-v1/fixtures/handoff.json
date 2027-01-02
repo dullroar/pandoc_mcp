@@ -1,0 +1,85 @@
+{
+  "producer": {
+    "id": "make",
+    "server": "pandoc",
+    "tool": "pandoc_convert",
+    "request": {
+      "contract_version": 1,
+      "options": {
+        "to": "html5",
+        "extra_args": [
+          "--standalone"
+        ]
+      },
+      "inputs": {
+        "source": {
+          "path": "note.md"
+        }
+      },
+      "outputs": {
+        "destination": {
+          "path": "note.html"
+        }
+      }
+    }
+  },
+  "arguments": {
+    "to": "html5",
+    "extra_args": [
+      "--standalone"
+    ],
+    "source_is_file": true,
+    "source": "note.md",
+    "output_file": "note.html"
+  },
+  "verified_file": "note.html",
+  "consumer": {
+    "id": "check",
+    "server": "file_metadata",
+    "tool": "read_document_attributes",
+    "request": {
+      "contract_version": 1,
+      "options": {
+        "fields": [
+          "title"
+        ]
+      },
+      "inputs": {
+        "source": {
+          "$file": "make",
+          "path": "note.html"
+        }
+      }
+    }
+  },
+  "consumer_arguments": {
+    "fields": [
+      "title"
+    ],
+    "path": "note.html"
+  },
+  "consumer_schema_digest": "62938f00993d33609fbd8cf6483deeb8fd7b5f79c26a63ae65495f1ab580e15d",
+  "batch": {
+    "native": "[a.md] → Written to a.html\n[b.md] → Error: denied",
+    "status": "partial",
+    "items": [
+      {
+        "id": "0",
+        "status": "ok",
+        "details": {},
+        "warnings": [],
+        "errors": []
+      },
+      {
+        "id": "1",
+        "status": "error",
+        "details": {},
+        "warnings": [],
+        "errors": [
+          "conversion_failed"
+        ]
+      }
+    ],
+    "artifacts": []
+  }
+}
