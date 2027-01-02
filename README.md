@@ -66,10 +66,18 @@ within the photo server's input roots for it to read extracted photos.
 | [gpx_mcp](https://github.com/dullroar/gpx_mcp) | Validate GPX tracks and summarize distances and times. |
 | [mbox_mcp](https://github.com/dullroar/mbox_mcp) | Inspect a limited set of messages from a Takeout mailbox and export selected mail locally. |
 
-For a Google Docs journal, check `list_pandoc_formats` and use
-`pandoc_convert` to write a new Markdown file. Compare its headings and
-links with the DOCX export. Ask `metadata` to inspect the new file and read
-its front matter with `read_document_attributes`. Record any missing fields.
+For a Google Docs journal, check for a DOCX reader and a Markdown writer
+with `list_pandoc_formats`. Inspect the DOCX export and record the title
+and creator if available. Use `--standalone` to include document metadata
+in the Markdown output. The default fragment can omit both fields.
+
+```json
+{"source":"journal.docx","to":"markdown","output_file":"journal.md","extra_args":["--standalone"]}
+```
+
+Compare the headings and links with the export. Follow the
+[archive handoff](#archive-format-handoff) to check the title and creator.
+Record any missing or unverified fields.
 
 ## Bulk Operations
 
@@ -169,17 +177,28 @@ See [the archive handoff](#archive-format-handoff).
 
 ## Installation
 
+On Linux or macOS, run these commands in Bash.
+
 ```bash
 git clone https://github.com/dullroar/pandoc_mcp.git
 cd pandoc_mcp
-
-# Recommended: use a virtual environment
-python -m venv .venv
-.venv\Scripts\activate        # Windows
-# source .venv/bin/activate   # macOS/Linux
-
-pip install -r requirements.txt
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 ```
+
+On Windows, run these commands in PowerShell.
+
+```powershell
+git clone https://github.com/dullroar/pandoc_mcp.git
+Set-Location pandoc_mcp
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Use absolute paths to the virtual environment and script in the client.
+For the `python` and `mcp` examples below, activate that environment first
+with `source .venv/bin/activate` in Bash or `.\.venv\Scripts\Activate.ps1`
+in PowerShell.
 
 ---
 
@@ -187,20 +206,24 @@ pip install -r requirements.txt
 
 ### Claude Desktop
 
-Add to your `claude_desktop_config.json` (usually at `%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
+Add the server to `claude_desktop_config.json`. Look in `%APPDATA%\Claude`
+on Windows or `~/Library/Application Support/Claude` on macOS.
+Replace the example paths.
+
+On macOS, use the virtual environment's Python executable.
 
 ```json
 {
   "mcpServers": {
     "pandoc": {
-      "command": "python",
-      "args": ["path/to/server.py"]
+      "command": "/path/to/pandoc_mcp/.venv/bin/python",
+      "args": ["/path/to/pandoc_mcp/server.py"]
     }
   }
 }
 ```
 
-Using a virtual environment (recommended — avoids dependency conflicts):
+On Windows, use escaped backslashes in JSON.
 
 ```json
 {
@@ -213,7 +236,8 @@ Using a virtual environment (recommended — avoids dependency conflicts):
 }
 ```
 
-Restart Claude Desktop after editing the config. You should see a hammer icon in the chat input area indicating MCP tools are available.
+Restart Claude Desktop and check for `list_roots`, `list_pandoc_formats`
+and `pandoc_convert` on the Pandoc server.
 
 ### Claude Code
 
@@ -361,6 +385,18 @@ Use an explicit `source_format` to override a filename hint. The default
 discovery call still lists all installed formats. A reader such as XLSX
 does not imply a writer. Check legacy Office files before conversion.
 
-Write to a separate `output_file`. Pass the same file to
-`metadata.inspect_file` under an authorized input root. For an HTML or
-Markdown derivative, check `metadata.read_document_attributes` too.
+The map uses `metadata` for the metadata server. Use the name your client
+registered, such as `file_metadata`. Check both servers' `list_roots`.
+Choose an output folder that the metadata server can read.
+
+Write to a separate `output_file`. Check the result text from
+`pandoc_convert` even if the MCP call succeeded.
+
+- For a single file, use the path after `Written to`.
+- For a batch, `output_file` is a directory. Resolve each successful output
+  name under that directory and its selected output root. Record each
+  `Error:` result. A file from an earlier run can still exist there.
+
+Pass each successful file's exact path to `metadata.inspect_file`.
+For HTML or Markdown, compare the fields from
+`metadata.read_document_attributes` with the source values.
