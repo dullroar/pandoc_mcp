@@ -50,8 +50,42 @@ counts and bounded codes in public evidence.
 
 ## Record
 
-Record the revision, date, gate, result and skips in evidence. If work
-remains, record the cause and next check below.
+On 2027-01-02 UTC, I started at `ba7e99e9babb58b9ecb3b30b69bdf3e3d8461b8a`.
+The gate tested the changes in `2e66d14f8525d3020331eacecb9a371b665540a5`.
+The next commit records only this evidence.
+
+- `git status --short --branch` and `git log -6 --oneline --decorate`
+  showed a clean step branch after discovery. `git rev-parse HEAD`
+  confirmed the base and then the test commit. `date -u +%F` gave the date.
+- `cat`, `ls -a`, `ls tests`, `head`, `rg` and `sed` showed the plan,
+  role map, native calls, policy and existing test coverage. No handoff
+  test existed. `which python3` selected the project environment.
+  `python3 -c` confirmed the native function, MCP 2.4.1 and
+  pypandoc_binary 1.17. The format check listed Markdown and HTML5.
+- `python3 scripts/plan_preflight.py plans/suite-contracts-v1` returned
+  0 errors and 0 notes.
+- `PYTHONPATH=tests python3 -m unittest -v test_suite_handoff` ran twice.
+  Both runs returned 0 with nine tests and no skips. The second run
+  checked the exact same-file error with both roots set to one folder.
+  `PYTHONPATH=tests python3 -c` compared the complete test example with
+  the JSON fixture and found no differences.
+- `timeout 5 python3 -c 'import anyio;print(anyio.run(anyio.to_thread.run_sync, str, 123))'`
+  returned 124 in the sandbox and 0 outside it.
+- `git add -- tests/test_suite_handoff.py` staged the new test.
+  `git diff --cached --check` returned 0. `git diff --cached --stat`
+  and `git status --short` showed only the new test.
+- I ran the gate once outside the sandbox.
+  `PYTHONPATH=tests python3 -m unittest -v test_suite_handoff test_stdio test_fs_policy.StoragePolicy.test_no_replace_without_hard_links`
+  returned 0 with 11 tests and no skips. The mixed batch had one
+  success, one `conversion_failed` and zero consumer calls. The stdio
+  test confirmed that Pandoc blocked the indirect include.
+- `git commit -m "Test verified Pandoc file handoff and partial batch failures"`
+  created `2e66d14`. The staged secret check found no issues.
+- `git diff --check` returned 0 for the evidence. `git diff --stat`
+  and `git status --short` showed only this step file.
+
+The driver owns the full level and test ID comparison. The parent owns
+live peer verification. This gate used the fixed consumer double.
 
 ## Resume notes
 
