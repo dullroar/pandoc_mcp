@@ -53,17 +53,56 @@ import unicodedata
 from importlib.metadata import version as package_version
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Annotated, Literal
 
 import mcp_fs_policy as fs
 import pypandoc
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
+from mcp.types import CallToolResult, TextContent
+from pydantic import Field
+
+import suite_advertise
+from suite_descriptors import DESCRIPTORS
 
 # Prefer the build with embedded data files. A distro binary can require
 # reads outside the sandbox to create a DOCX, ODT, PPTX or EPUB.
 _bundle = Path(pypandoc.__file__).parent / "files" / ("pandoc.exe" if os.name == "nt" else "pandoc")
 os.environ.setdefault("PYPANDOC_PANDOC", str(_bundle))
 
-mcp = MCPServer("Pandoc Conversion Server", version=package_version("mcp"))
+
+class PandocServer(MCPServer):
+    async def call_tool(self, name, arguments, context=None):
+        # Check raw keys and values before the SDK drops or converts them.
+        if name == "capabilities" and not suite_advertise.valid_request(arguments):
+            result = suite_advertise.error("pandoc", "invalid_request")
+            return CallToolResult(
+                content=[TextContent(type="text", text=json.dumps(result))],
+                structured_content=result,
+            )
+        return await super().call_tool(name, arguments, context)
+
+
+mcp = PandocServer("Pandoc Conversion Server", version=package_version("mcp"))
+
+
+@mcp.tool()
+async def capabilities(
+    ctx: Context,
+    contract_version: Literal[1],
+    tool: Annotated[str, Field(pattern="^[a-z][a-z0-9_-]{0,63}$")] = None,
+    limit: Annotated[int, Field(ge=1, le=100)] = 20,
+    cursor: Annotated[str, Field(min_length=1, max_length=4096)] = None,
+) -> dict[str, object]:
+    """List reviewed Pandoc operations. This call does not probe tools or grant access."""
+    query = {"contract_version": contract_version, "limit": limit}
+    if tool is not None:
+        query["tool"] = tool
+    if cursor is not None:
+        query["cursor"] = cursor
+    schemas = {item.name: (item.input_schema, item.output_schema) for item in await mcp.list_tools()}
+    return suite_advertise.page("pandoc", DESCRIPTORS, schemas, ctx.protocol_version, query)
+
 
 # Maps pandoc output format names to typical file extensions
 _FORMAT_EXT = {

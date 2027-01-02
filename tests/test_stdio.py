@@ -38,7 +38,7 @@ class StdioTest(unittest.TestCase):
                         tools = await session.list_tools()
                         self.assertEqual(
                             {tool.name for tool in tools.tools},
-                            {"list_pandoc_formats", "pandoc_convert", "list_roots"},
+                            {"list_pandoc_formats", "pandoc_convert", "list_roots", "capabilities"},
                         )
 
                         formats = self.tool_text(await session.call_tool("list_pandoc_formats"))
